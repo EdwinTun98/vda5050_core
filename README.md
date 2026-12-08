@@ -17,6 +17,7 @@ The library can be embedded directly into standalone native C++ drivers, ROS 2 p
 - [Installation](#installation)
   - [Binary packages](#binary-packages)
   - [Build from source](#build-from-source)
+    - [macOS](#macos)
 - [Examples](#examples)
   - [AGV Client Integration](#agv-client-integration)
   - [Master Control Integration](#master-control-integration)
@@ -63,6 +64,8 @@ The library can be embedded directly into standalone native C++ drivers, ROS 2 p
 | **[Validation Guide](docs/validation.md)**                         | Validator checks, required inputs and results             |
 | **[Open-RMF Migration Guide](docs/rmf-migration.md)**              | Migrating an Open-RMF fleet adapter to a VDA5050 Adapter  |
 | **[Architecture and Design](docs/design.md)**                      | Architecture and design rationale                         |
+| **[macOS Source Build Guide](docs/macos-source-build.md)**         | Native C++ source build and testing on macOS |
+
 
 To connect an existing robot SDK, REST API or ROS 2 navigation system, start with the [Client Adapter Guide](docs/client-adapter.md).
 
@@ -123,6 +126,12 @@ The following instructions are for Ubuntu 22.04+
    cd ~/vda5050_ws
    colcon build
    ```
+
+#### macOS
+
+For instructions on building and testing the standalone C++ library
+natively on macOS, see the
+[macOS Source Build Guide](docs/macos-source-build.md).
 
 #### Build Options
 

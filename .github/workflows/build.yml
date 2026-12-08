@@ -63,3 +63,87 @@ jobs:
           CC: "clang"
           CXX: "clang++"
           TARGET_CMAKE_ARGS: '-DENABLE_ROS2=ON'
+
+  macos_ci:
+    name: Build and test (macOS ARM64)
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          brew install cmake \
+            pkg-config \
+            fmt \
+            nlohmann-json \
+            openssl@3 \
+            googletest \
+            mosquitto
+
+      - name: Build and install Paho MQTT
+        run: |
+          mkdir -p "$HOME/vda5050_ws/dependencies"
+          cd "$HOME/vda5050_ws/dependencies"
+
+          git clone --branch v1.6.0 --recurse-submodules \
+            https://github.com/eclipse-paho/paho.mqtt.cpp.git
+
+          cd paho.mqtt.cpp
+
+          cmake -S . -B build-macos \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPAHO_WITH_MQTT_C=ON \
+            -DPAHO_WITH_SSL=ON \
+            -DPAHO_BUILD_SHARED=ON \
+            -DPAHO_BUILD_STATIC=OFF \
+            -DPAHO_BUILD_SAMPLES=OFF \
+            -DPAHO_BUILD_EXAMPLES=OFF \
+            -DPAHO_BUILD_TESTS=OFF \
+            -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" \
+            -DCMAKE_INSTALL_PREFIX="$HOME/vda5050_ws/dependencies/install"
+
+          cmake --build build-macos --parallel 4
+          cmake --install build-macos
+
+      - name: Build VDA5050 Core
+        run: |
+          cmake -S ./vda5050_core \
+            -B "$HOME/vda5050_ws/build-macos" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$HOME/vda5050_ws/dependencies/install;$(brew --prefix)" \
+            -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" \
+            -DENABLE_ROS2=OFF \
+            -DBUILD_PYTHON=OFF \
+            -DBUILD_EXAMPLES=ON \
+            -DBUILD_TESTING=ON
+
+          cmake --build "$HOME/vda5050_ws/build-macos" --parallel 4
+
+      - name: Verify native ARM64 build
+        run: |
+          test "$(uname -m)" = "arm64"
+          file "$HOME/vda5050_ws/build-macos/examples/adapter_example"
+          test "$(lipo -archs "$HOME/vda5050_ws/build-macos/examples/adapter_example")" = "arm64"
+
+      - name: Start MQTT broker
+        run: |
+          "$(brew --prefix mosquitto)/sbin/mosquitto" -d -p 1883
+
+          for attempt in {1..15}; do
+            if nc -z localhost 1883; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "MQTT broker failed to start"
+          exit 1
+
+      - name: Run tests
+        run: |
+          ctest \
+            --test-dir "$HOME/vda5050_ws/build-macos" \
+            --output-on-failure \
+            --no-tests=error
