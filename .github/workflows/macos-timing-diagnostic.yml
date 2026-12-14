@@ -1,7 +1,9 @@
 name: macOS Timing Diagnostic
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - experiment/macos-ci-timing
 
 jobs:
   timing-diagnostic:
