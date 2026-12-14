@@ -1,0 +1,81 @@
+name: macOS Timing Diagnostic
+
+on:
+  workflow_dispatch:
+
+jobs:
+  timing-diagnostic:
+    runs-on: macos-15
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System information
+        run: |
+          uname -m
+          sw_vers
+          sysctl -n hw.ncpu
+          /usr/bin/clang++ --version
+
+      - name: Set up Pixi
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.85.0
+          run-install: false
+          cache: false
+
+      - name: Install dependencies
+        run: pixi install --locked
+
+      - name: Create timing diagnostic
+        run: |
+          cat > /tmp/timing_test.cpp <<'CPP'
+          #include <iostream>
+          #include <chrono>
+          #include <thread>
+
+          int main()
+          {
+              int exceeded = 0;
+
+              for (int i = 1; i <= 100; i++)
+              {
+                  auto start = std::chrono::steady_clock::now();
+
+                  std::this_thread::sleep_for(
+                      std::chrono::milliseconds(20));
+
+                  auto end = std::chrono::steady_clock::now();
+
+                  double elapsed =
+                      std::chrono::duration<double, std::milli>(
+                          end - start).count();
+
+                  std::cout << "Run " << i
+                            << ": " << elapsed << " ms\n";
+
+                  if (elapsed >= 50)
+                      exceeded++;
+              }
+
+              std::cout << "50 ms deadline exceeded: "
+                        << exceeded << "/100\n";
+          }
+          CPP
+
+      - name: Pixi compiler timing test
+        run: |
+          pixi run clang++ --version
+          pixi run clang++ -std=c++17 -O3 -pthread \
+            /tmp/timing_test.cpp -o /tmp/timing_pixi
+          pixi run /tmp/timing_pixi
+
+      - name: Apple compiler timing test
+        run: |
+          /usr/bin/clang++ -std=c++17 -O3 -pthread \
+            /tmp/timing_test.cpp -o /tmp/timing_apple
+          /tmp/timing_apple
